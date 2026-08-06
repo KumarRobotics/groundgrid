@@ -1,5 +1,6 @@
 # ROS2 Jazzy Implementation
-This is a migrated version of GroundGrid for ROS2 Jazzy.
+
+This repository is an adaptation of the original [groundgrid](https://github.com/dcmlr/groundgrid) repository, for the standalone [jackal autonomy](https://github.com/KumarRobotics/jackal-autonomy) repository.
 
 # Source code for the article "GroundGrid: LiDAR Point Cloud Ground Segmentation and Terrain Estimation"
 This repository contains the source code for the article "GroundGrid: LiDAR Point Cloud Ground Segmentation and Terrain Estimation" published in the IEEE Robotics and Automation Letters ([DOI: 10.1109/LRA.2023.3333233](https://doi.org/10.1109/lra.2023.3333233)).
