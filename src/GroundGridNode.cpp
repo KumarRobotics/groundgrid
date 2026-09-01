@@ -1,9 +1,11 @@
 #include <chrono>
+#include <cstdint>
 #include <numeric>
 
 #include <rclcpp/rclcpp.hpp>
 // ros msgs
 #include <nav_msgs/msg/odometry.hpp>
+#include <std_srvs/srv/trigger.hpp>
 
 // Pcl
 #include <pcl/point_types.h>
@@ -78,6 +80,11 @@ namespace groundgrid
             grid_map_pub_ = this->create_publisher<grid_map_msgs::msg::GridMap>(grid_map_topic_, 1);
             filtered_cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(segmented_cloud_topic_, 1);
             obstacle_cloud_pub_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(obstacle_cloud_topic_, 1);
+            reset_service_ = this->create_service<std_srvs::srv::Trigger>(
+                "/groundgrid/reset",
+                std::bind(
+                    &GroundGridNode::reset_callback, this,
+                    std::placeholders::_1, std::placeholders::_2));
 
             pos_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
                 odom_topic_, 1, std::bind(&GroundGridNode::odom_callback, this, std::placeholders::_1));
@@ -109,10 +116,38 @@ namespace groundgrid
         {
             // RCLCPP_INFO(this->get_logger(), "Received odometry message");
             auto start = std::chrono::steady_clock::now();
+            latest_odom_ = inOdom;
             map_ptr_ = groundgrid_->update(inOdom, mapToBaseTransform_);
             auto end = std::chrono::steady_clock::now();
             RCLCPP_DEBUG(this->get_logger(), "Grid map update took %ld ms",
                          std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count());
+        }
+
+        void reset_callback(
+            const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+            std::shared_ptr<std_srvs::srv::Trigger::Response> response)
+        {
+            if (!latest_odom_ || !map_ptr_) {
+                response->success = false;
+                response->message =
+                    "GroundGrid reset refused before odometry/map initialization";
+                return;
+            }
+            if (!groundgrid_->reset(latest_odom_)) {
+                response->success = false;
+                response->message = "GroundGrid in-place reset failed";
+                return;
+            }
+            ++reset_generation_;
+            response->success = true;
+            response->message =
+                "GroundGrid reset_generation=" +
+                std::to_string(reset_generation_);
+            RCLCPP_WARN(
+                this->get_logger(),
+                "GroundGrid persistent terrain model reset in place "
+                "(generation=%lu)",
+                static_cast<unsigned long>(reset_generation_));
         }
 
         void points_callback(const sensor_msgs::msg::PointCloud2::SharedPtr cloud_msg)
@@ -346,6 +381,7 @@ namespace groundgrid
         /// subscriber
         rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr points_sub_;
         rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr pos_sub_;
+        rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_service_;
 
         /// publisher
         image_transport::Publisher grid_map_cv_img_pub_;
@@ -360,6 +396,8 @@ namespace groundgrid
 
         /// grid map
         std::shared_ptr<grid_map::GridMap> map_ptr_;
+        nav_msgs::msg::Odometry::SharedPtr latest_odom_;
+        std::uint64_t reset_generation_{0};
 
         /// Filter class for grid map
         GroundSegmentation ground_segmentation_;

@@ -14,6 +14,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(pcl_ros REQUIRED)
@@ -82,6 +83,7 @@ ament_target_dependencies(groundgrid_component
     sensor_msgs
     nav_msgs
     std_msgs
+    std_srvs
     cv_bridge
     image_transport
     pcl_ros
@@ -97,6 +99,20 @@ target_link_libraries(groundgrid_component
     ${PROJECT_NAME}_lib
     ${PROJECT_NAME}_groundsegmentation_lib
 )
+
+if(BUILD_TESTING)
+    find_package(ament_cmake_gtest REQUIRED)
+    ament_add_gtest(test_groundgrid_reset test/test_groundgrid_reset.cpp)
+    target_include_directories(test_groundgrid_reset PRIVATE include)
+    target_link_libraries(test_groundgrid_reset ${PROJECT_NAME}_lib)
+    ament_target_dependencies(
+        test_groundgrid_reset
+        geometry_msgs
+        grid_map_core
+        nav_msgs
+        rclcpp
+    )
+endif()
 
 rclcpp_components_register_node(
     groundgrid_component

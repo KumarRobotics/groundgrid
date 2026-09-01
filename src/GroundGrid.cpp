@@ -15,6 +15,36 @@ GroundGrid::GroundGrid() {}
 
 GroundGrid::~GroundGrid() {}
 
+bool GroundGrid::reset(const nav_msgs::msg::Odometry::SharedPtr inOdom) {
+    if (!mMap_ptr || !inOdom) {
+        return false;
+    }
+
+    grid_map::GridMap &map = *mMap_ptr;
+    std::vector<grid_map::BufferRegion> damage;
+    map.move(
+        grid_map::Position(
+            inOdom->pose.pose.position.x,
+            inOdom->pose.pose.position.y),
+        damage);
+
+    // Clear every layer accumulated by GroundGrid/GroundSegmentation without
+    // replacing the GridMap or any Matrix object. This covers the persistent
+    // ground estimate/confidence as well as per-scan variance accumulators.
+    for (const auto &layer : map.getLayers()) {
+        map[layer].setZero();
+    }
+    map["ground"].setConstant(inOdom->pose.pose.position.z);
+    map["groundpatch"].setConstant(0.0000001);
+    map["minGroundHeight"].setConstant(100.0);
+    map["maxGroundHeight"].setConstant(-100.0);
+
+    mLastPose.pose = inOdom->pose;
+    mLastPose.header = inOdom->header;
+    map.convertToDefaultStartIndex();
+    return true;
+}
+
 void GroundGrid::initGroundGrid(const nav_msgs::msg::Odometry::SharedPtr inOdom) {
     std::chrono::_V2::steady_clock::time_point start = std::chrono::steady_clock::now();
 

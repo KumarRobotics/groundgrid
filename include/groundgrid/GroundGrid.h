@@ -25,6 +25,11 @@ public:
 
     virtual ~GroundGrid();
     void initGroundGrid(const nav_msgs::msg::Odometry::SharedPtr inOdom);
+
+    /// Reset the rolling ground model in place at the current odometry pose.
+    /// Keeping the GridMap allocation stable is important because the current
+    /// segmentation implementation caches references to its layer matrices.
+    bool reset(const nav_msgs::msg::Odometry::SharedPtr inOdom);
     
     std::shared_ptr<grid_map::GridMap> update(
         const nav_msgs::msg::Odometry::SharedPtr inOdom, 
